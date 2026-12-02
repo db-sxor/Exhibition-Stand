@@ -47,13 +47,19 @@
   .location-title { font-size: 19px; font-weight: 800; margin-bottom: 12px; }
 
   .table-scroll { overflow-x: auto; }
-  table.stock-table { width: 100%; border-collapse: collapse; min-width: 640px; }
+  table.stock-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 640px; }
   .stock-table th {
     text-align: left; font-size: 12px; color: #6B7280; font-weight: 700; padding: 8px 8px;
     border-bottom: 1px solid #E4E7EC; white-space: nowrap;
   }
   .stock-table td { padding: 10px 8px; border-bottom: 1px solid #F1F2F4; font-size: 13.5px; vertical-align: middle; }
   .item-name { font-weight: 700; }
+  .stock-table th:first-child, .stock-table td:first-child {
+    position: sticky; left: 0; z-index: 1; background: #fff; min-width: 96px; max-width: 150px;
+  }
+  .table-scroll.is-scrolled .stock-table th:first-child, .table-scroll.is-scrolled .stock-table td:first-child {
+    box-shadow: 4px 0 6px -4px rgba(20,25,40,0.28);
+  }
   .stock-badge { font-weight: 800; padding: 3px 8px; border-radius: 999px; font-size: 12.5px; display: inline-block; }
   .stock-ok { background: #E4F2E6; color: #2F7A43; }
   .stock-zero { background: #FBE3E1; color: #C4453A; }
@@ -92,8 +98,17 @@
     background-size: 200% 100%; animation: sk-shimmer 1.4s ease-in-out infinite; border-radius: 6px;
   }
   @keyframes sk-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-  @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+  .fade-in { animation: fade-in 0.22s ease-out; }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .sk, .fade-in { animation: none; } }
   .sk-row { display: flex; align-items: center; gap: 12px; padding: 12px 8px; border-bottom: 1px solid #F1F2F4; }
+
+  .error-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 0 12px; }
+  .error-icon { width: 60px; height: 60px; border-radius: 50%; background: #FBE3E1; color: #C4453A; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+  .error-icon-offline { background: #EEF1F4; color: #5B6472; }
+  .error-title { font-size: 17px; font-weight: 800; }
+  .error-sub { font-size: 13.5px; color: #6B7280; line-height: 1.55; }
+  .error-retry { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 170px; margin-top: 16px; padding: 13px 28px; font-size: 15px; }
 
   .version-label { font-size: 10px; color: #A9AFBA; line-height: 1.2; }
 
@@ -110,13 +125,14 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxwO25upCy3_NqtGNsnRFpsnh0fYtTLuJS_ZBhX5bXjjfHiyn3UK69gydhBrtookPcY/exec";
-const APP_VERSION = "11.0";
+const APP_VERSION = "12.0";
 
 const ADMIN_STORAGE_KEY = "jeonsidae_stock_admin";
 
 const state = {
   loggedIn: false,
   autoLoggingIn: true,
+  loadError: false,
   adminName: "",
   adminPassword: "",
   nameInput: "",
@@ -128,6 +144,15 @@ const state = {
   newItemInputs: {}, // location -> 입력 중인 이름
 };
 let toastTimer = null;
+
+function icon(name, size = 14) {
+  const inner = {
+    wifiOff: '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+    alertCircle: '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  }[name] || "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+}
 
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -155,7 +180,7 @@ async function callStockApi(action, extra, credsOverride) {
     });
     return await res.json();
   } catch (e) {
-    return { error: "요청에 실패했어요. 다시 시도해주세요." };
+    return { error: "요청에 실패했어요. 다시 시도해주세요.", network: true };
   }
 }
 
@@ -199,6 +224,12 @@ async function tryAutoLogin() {
   try { creds = JSON.parse(saved); } catch (e) { localStorage.removeItem(ADMIN_STORAGE_KEY); state.autoLoggingIn = false; render(); return; }
 
   const json = await callStockApi("list", {}, { adminName: creds.name, adminPassword: creds.password });
+  if (json.network) {
+    state.loadError = true;
+    state.autoLoggingIn = false;
+    render();
+    return;
+  }
   if (json.error) {
     localStorage.removeItem(ADMIN_STORAGE_KEY);
     state.autoLoggingIn = false;
@@ -216,9 +247,11 @@ async function tryAutoLogin() {
 // ── 재고 조작 ──────────────────────────────────────────────
 async function addAmount(row, field, key) {
   const input = document.getElementById(`qty-${key}`);
-  const amount = Number(input.value);
-  if (!amount || amount <= 0) { showToast("1 이상의 숫자를 입력해주세요."); return; }
+  const raw = input.value.trim();
+  const amount = Number(raw);
+  if (!/^\d+$/.test(raw) || amount <= 0) { showToast("1 이상의 정수를 입력해주세요."); return; }
 
+  mutationSeq++;
   state.busyKey = key;
   render();
   const json = await callStockApi("addAmount", { row, field, amount });
@@ -234,6 +267,7 @@ async function addItem(location) {
   const name = input.value.trim();
   if (!name) return;
 
+  mutationSeq++;
   state.busyKey = key;
   render();
   const json = await callStockApi("addItem", { location, name });
@@ -247,8 +281,26 @@ async function addItem(location) {
 function render() {
   const page = document.getElementById("page");
 
+  if (state.loadError) {
+    document.body.classList.add("no-scroll");
+    const fade = markView("error");
+    const offline = navigator.onLine === false;
+    page.innerHTML = `
+      <div class="error-wrap" role="alert">
+        <div class="error-icon ${offline ? "error-icon-offline" : ""}">${icon(offline ? "wifiOff" : "alertCircle", 28)}</div>
+        <div class="error-title">${offline ? "인터넷에 연결되어 있지 않아요" : "불러오지 못했어요"}</div>
+        <div class="error-sub">${offline ? "연결 상태를 확인한 뒤<br/>다시 시도해주세요" : "잠시 후 다시 시도해주세요"}</div>
+        <button class="add-item-btn error-retry" id="retry-btn">${icon("refresh", 16)}다시 시도</button>
+        <div class="version-label" style="margin-top:14px;">v${APP_VERSION}</div>
+      </div>`;
+    fadeIn(fade);
+    document.getElementById("retry-btn").onclick = () => { state.loadError = false; state.autoLoggingIn = true; render(); tryAutoLogin(); };
+    return;
+  }
+
   if (state.autoLoggingIn) {
     document.body.classList.add("no-scroll");
+    markView("skeleton");
     page.innerHTML = localStorage.getItem(ADMIN_STORAGE_KEY) ? renderStockSkeleton() : renderLoginSkeleton();
     if (localStorage.getItem(ADMIN_STORAGE_KEY)) document.body.classList.remove("no-scroll");
     return;
@@ -256,6 +308,7 @@ function render() {
 
   if (!state.loggedIn) {
     document.body.classList.add("no-scroll");
+    const fade = markView("content");
     page.innerHTML = `
       <div class="login-wrap">
         <div class="login-card">
@@ -271,6 +324,7 @@ function render() {
           <div style="text-align:center;margin-top:14px;"><div class="version-label">v${APP_VERSION}</div></div>
         </div>
       </div>`;
+    fadeIn(fade);
     const nameInput = document.getElementById("admin-name-input");
     const pwInput = document.getElementById("admin-pw-input");
     nameInput.focus();
@@ -283,16 +337,20 @@ function render() {
 
   if (state.items === null) {
     document.body.classList.add("no-scroll");
+    markView("skeleton");
     page.innerHTML = renderStockSkeleton();
     document.body.classList.remove("no-scroll");
     return;
   }
 
   document.body.classList.remove("no-scroll");
+  const fade = markView("content");
 
   const locations = [];
   state.items.forEach((it) => { if (!locations.includes(it.location)) locations.push(it.location); });
 
+  const keepY = window.scrollY;
+  const keepX = Array.from(document.querySelectorAll(".table-scroll")).map((el) => el.scrollLeft);
   page.innerHTML = `
     <div class="app-wrap">
       <div class="topbar">
@@ -309,6 +367,9 @@ function render() {
       </div>
     </div>`;
 
+  document.querySelectorAll(".table-scroll").forEach((el, i) => { el.scrollLeft = keepX[i] || 0; syncScrollShadow(el); });
+  window.scrollTo(0, keepY);
+  fadeIn(fade);
   document.getElementById("logout-btn").onclick = logout;
 
   state.items.forEach((it) => {
@@ -332,6 +393,27 @@ function render() {
 function skBar(w, h = 14, extra = "") {
   return `<div class="sk" style="width:${w};height:${h}px;${extra}"></div>`;
 }
+
+function markView(name) {
+  const page = document.getElementById("page");
+  const fade = name !== "skeleton" && page.dataset.view === "skeleton";
+  page.dataset.view = name;
+  return fade;
+}
+
+function fadeIn(fade) {
+  const el = fade && document.getElementById("page").firstElementChild;
+  if (el) el.classList.add("fade-in");
+}
+
+function syncScrollShadow(el) {
+  el.classList.toggle("is-scrolled", el.scrollLeft > 0);
+}
+
+document.addEventListener("scroll", (e) => {
+  const el = e.target;
+  if (el && el.classList && el.classList.contains("table-scroll")) syncScrollShadow(el);
+}, true);
 
 function renderLoginSkeleton() {
   return `
@@ -428,18 +510,63 @@ function renderItemRow(it) {
       <td>${it.elapsedDays === null ? `<span class="muted">-</span>` : it.elapsedDays + "일"}</td>
       <td>
         <div class="qty-form">
-          <input id="qty-${inKey}" class="qty-input" type="number" min="1" placeholder="수량" />
+          <input id="qty-${inKey}" class="qty-input" type="number" min="1" step="1" inputmode="numeric" placeholder="수량" />
           <button id="btn-${inKey}" class="qty-btn qty-btn-in" ${inBusy ? "disabled" : ""}>${inBusy ? "…" : "입고"}</button>
         </div>
       </td>
       <td>
         <div class="qty-form">
-          <input id="qty-${outKey}" class="qty-input" type="number" min="1" placeholder="수량" />
+          <input id="qty-${outKey}" class="qty-input" type="number" min="1" step="1" inputmode="numeric" placeholder="수량" />
           <button id="btn-${outKey}" class="qty-btn qty-btn-out" ${outBusy ? "disabled" : ""}>${outBusy ? "…" : "출고"}</button>
         </div>
       </td>
     </tr>`;
 }
+
+// ── 최신 상태 자동 반영 (조용히) ───────────────────────────
+const REFRESH_INTERVAL_MS = 30000;
+let lastInteractionAt = 0;
+let lastFetchAt = Date.now();
+let refreshing = false;
+let mutationSeq = 0;
+
+["pointerdown", "touchstart", "keydown"].forEach((ev) =>
+  window.addEventListener(ev, () => { lastInteractionAt = Date.now(); }, { passive: true, capture: true })
+);
+
+document.addEventListener("keydown", (e) => {
+  const el = e.target;
+  if (el && el.classList && el.classList.contains("qty-input") && [".", ",", "e", "E", "+", "-"].includes(e.key)) e.preventDefault();
+});
+
+function isIdle() {
+  if (!state.loggedIn || state.items === null || state.busyKey) return false;
+  if (Date.now() - lastInteractionAt < 1500) return false;
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.closest("#page")) return false;
+  return !Array.from(document.querySelectorAll("#page input")).some((i) => i.value !== "");
+}
+
+async function silentRefresh() {
+  if (document.hidden || refreshing || !isIdle()) return;
+  refreshing = true;
+  const seq = mutationSeq;
+  try {
+    const json = await callStockApi("list", {});
+    lastFetchAt = Date.now();
+    if (json.error || seq !== mutationSeq || !isIdle()) return;
+    if (JSON.stringify(json.items) === JSON.stringify(state.items)) return;
+    state.items = json.items;
+    render();
+  } finally {
+    refreshing = false;
+  }
+}
+
+setInterval(silentRefresh, REFRESH_INTERVAL_MS);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && Date.now() - lastFetchAt > 10000) silentRefresh();
+});
 
 render();
 tryAutoLogin();

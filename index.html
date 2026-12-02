@@ -114,7 +114,7 @@
   .slot-empty { color: #C7CCD4; }
 
   .mini-btn {
-    display: flex; align-items: center; justify-content: center; gap: 4px; margin: 0 6px 6px; padding: 6px 0;
+    display: flex; align-items: center; justify-content: center; gap: 4px; margin: 0 6px 6px; padding: 0; min-height: 40px;
     background: transparent; border: 1px solid #E4E7EC; color: #8B93A1; font-size: 11.5px; border-radius: 8px;
     cursor: pointer; font-family: inherit;
   }
@@ -125,13 +125,21 @@
 
   body.no-scroll { overflow: hidden; height: 100vh; }
 
-  .loading-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  .error-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 0 12px; }
+  .error-icon { width: 60px; height: 60px; border-radius: 50%; background: #FBE3E1; color: #C4453A; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+  .error-icon-offline { background: #EEF1F4; color: #5B6472; }
+  .error-title { font-size: 17px; font-weight: 800; }
+  .error-sub { font-size: 13.5px; color: #6B7280; line-height: 1.55; }
+  .error-retry { width: auto; min-width: 170px; margin-top: 16px; padding: 13px 28px; }
   .sk {
     background: linear-gradient(90deg, #ECEEF2 25%, #F6F7F9 50%, #ECEEF2 75%);
     background-size: 200% 100%; animation: sk-shimmer 1.4s ease-in-out infinite; border-radius: 6px;
   }
   @keyframes sk-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-  @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+  .sk-inline { display: inline-block; min-width: 3.2em; color: transparent; }
+  .fade-in { animation: fade-in 0.22s ease-out; }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .sk, .fade-in { animation: none; } }
 
   .install-guide-overlay {
     position: fixed; inset: 0; background: rgba(29,36,51,0.55); display: flex; align-items: center; justify-content: center;
@@ -179,7 +187,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxwO25upCy3_NqtGNsnRFpsnh0fYtTLuJS_ZBhX5bXjjfHiyn3UK69gydhBrtookPcY/exec";
-const APP_VERSION = "11.0";
+const APP_VERSION = "12.0";
 
 const PART_THEME = [
   { bg: "#E4F2E6", text: "#2F7A43", border: "#BFE1C6" },
@@ -254,6 +262,7 @@ function closeLeaderDialog() {
 async function submitLeaderChange() {
   const d = state.leaderDialog;
   if (!d || state.leaderBusy) return;
+  mutationSeq++;
   state.leaderBusy = true;
   renderLeaderDialog();
   try {
@@ -294,6 +303,7 @@ function renderLeaderDialog() {
         </div>
       </div>
     </div>`;
+  bindOverlayClose(el, closeLeaderDialog);
   document.getElementById("leader-cancel-btn").onclick = closeLeaderDialog;
   document.getElementById("leader-confirm-btn").onclick = submitLeaderChange;
 }
@@ -332,6 +342,7 @@ function renderCancelAllDialog() {
         </div>
       </div>
     </div>`;
+  bindOverlayClose(el, closeCancelAllDialog);
   document.getElementById("cancel-all-back-btn").onclick = closeCancelAllDialog;
   document.getElementById("cancel-all-confirm-btn").onclick = confirmCancelAll;
 }
@@ -356,6 +367,7 @@ function renderInstallGuide() {
         <button class="install-guide-close" id="install-guide-close-btn">확인했어요</button>
       </div>
     </div>`;
+  bindOverlayClose(el, closeInstallGuide);
   document.getElementById("install-guide-close-btn").onclick = closeInstallGuide;
 }
 
@@ -367,6 +379,9 @@ function icon(name, size = 14) {
     logOut: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
     logIn: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/>',
     phone: '<path d="M13.8 16.6a1 1 0 0 0 1.2-.3l.4-.5a2 2 0 0 1 1.6-.8h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.5.4a1 1 0 0 0-.3 1.2 14 14 0 0 0 6.4 6.4"/>',
+    wifiOff: '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+    alertCircle: '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   }[name] || "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 }
@@ -399,7 +414,9 @@ async function fetchState() {
 }
 
 async function callApi(action, dayId, partId) {
+  if (state.busyKey) return;
   const key = partId ? dayId + partId : dayId + "-all";
+  mutationSeq++;
   state.busyKey = key;
   render();
   try {
@@ -473,19 +490,24 @@ function render() {
 
   if (state.loadError) {
     document.body.classList.add("no-scroll");
+    const fade = markView("error");
+    const offline = navigator.onLine === false;
     page.innerHTML = `
-      <div class="loading-wrap">
-        <div style="color:#C4453A;text-align:center;">
-          불러오지 못했어요.<br/>
-          <button class="ghost-btn" id="retry-btn" style="margin-top:10px;">다시 시도</button>
-        </div>
+      <div class="error-wrap" role="alert">
+        <div class="error-icon ${offline ? "error-icon-offline" : ""}">${icon(offline ? "wifiOff" : "alertCircle", 28)}</div>
+        <div class="error-title">${offline ? "인터넷에 연결되어 있지 않아요" : "불러오지 못했어요"}</div>
+        <div class="error-sub">${offline ? "연결 상태를 확인한 뒤<br/>다시 시도해주세요" : "잠시 후 다시 시도해주세요"}</div>
+        <button class="main-btn error-retry" id="retry-btn"><span class="main-btn-inner">${icon("refresh", 16)}다시 시도</span></button>
+        <div class="version-label" style="margin-top:14px;">v${APP_VERSION}</div>
       </div>`;
+    fadeIn(fade);
     document.getElementById("retry-btn").onclick = () => { state.loadError = false; state.data = null; render(); fetchState(); };
     return;
   }
 
   if (state.data === null) {
     document.body.classList.add("no-scroll");
+    markView("skeleton");
     page.innerHTML = localStorage.getItem(LOGIN_STORAGE_KEY) ? renderAppSkeleton() : renderLoginSkeleton();
     if (localStorage.getItem(LOGIN_STORAGE_KEY)) document.body.classList.remove("no-scroll");
     return;
@@ -493,6 +515,7 @@ function render() {
 
   if (!state.currentUser) {
     document.body.classList.add("no-scroll");
+    const fade = markView("content");
     page.innerHTML = `
       <div class="login-wrap">
         <div class="login-card">
@@ -507,6 +530,7 @@ function render() {
           <div style="text-align:center;margin-top:14px;"><div class="version-label">v${APP_VERSION}</div></div>
         </div>
       </div>`;
+    fadeIn(fade);
     const input = document.getElementById("name-input");
     input.focus();
     input.oninput = (e) => {
@@ -519,6 +543,7 @@ function render() {
   }
 
   document.body.classList.remove("no-scroll");
+  const fade = markView("content");
   page.innerHTML = `
     <div class="app-wrap">
       <div class="topbar">
@@ -554,6 +579,7 @@ function render() {
       </div>
     </div>`;
 
+  fadeIn(fade);
   document.getElementById("logout-btn").onclick = logout;
   const footerInstallLink = document.getElementById("footer-install-link");
   if (footerInstallLink) {
@@ -581,6 +607,40 @@ function render() {
       }
     });
   });
+}
+
+function markView(name) {
+  const page = document.getElementById("page");
+  const fade = name !== "skeleton" && page.dataset.view === "skeleton";
+  page.dataset.view = name;
+  return fade;
+}
+
+function fadeIn(fade) {
+  const el = fade && document.getElementById("page").firstElementChild;
+  if (el) el.classList.add("fade-in");
+}
+
+function renderKeepScroll() {
+  const y = window.scrollY;
+  render();
+  window.scrollTo(0, y);
+}
+
+function slotPending(day, part) {
+  const single = state.busyKey === day.id + part.id;
+  const all = state.busyKey === day.id + "-all";
+  if (!single && !all) return null;
+  const mine = isIn(day.id, part.id);
+  if (single) return mine ? "remove" : "add";
+  if (day.parts.every((p) => isIn(day.id, p.id))) return "remove";
+  return !mine && hasRoom(day.id, part.id) ? "add" : null;
+}
+
+function bindOverlayClose(container, closeFn) {
+  const overlay = container.querySelector(".install-guide-overlay");
+  if (!overlay) return;
+  overlay.onclick = (e) => { if (e.target === overlay) closeFn(); };
 }
 
 function skBar(w, h = 14, extra = "") {
@@ -687,8 +747,9 @@ function renderDayCard(day) {
   if (fullyIn) mainLabel = "모두 취소";
   else if (!noneIn) mainLabel = "나머지 신청";
 
-  const mainDisabled = allBusy || day.closed || (!fullyIn && remainingFull);
-  const mainBtnText = allBusy ? "처리 중…" : mainDisabled ? "신청 마감" : mainLabel;
+  const soldOut = day.closed || (!fullyIn && remainingFull);
+  const mainDisabled = !!state.busyKey || soldOut;
+  const mainBtnText = allBusy ? "처리 중…" : soldOut ? "신청 마감" : mainLabel;
 
   const partCount = {};
   day.parts.forEach((part) => {
@@ -721,12 +782,18 @@ function renderPartCol(day, part, idx, partCount) {
   const sortedNames = names.slice().sort((a, b) => (partCount[b] || 0) - (partCount[a] || 0));
   const mine = isIn(day.id, part.id);
   const full = names.length >= part.capacity;
-  const partBusy = state.busyKey === day.id + part.id;
+  const locked = !!state.busyKey;
   const [startTime, endTime] = part.time.split(" ~ ");
 
+  const pending = slotPending(day, part);
+  const addIdx = pending === "add" ? names.length : -1;
   const slots = Array.from({ length: part.capacity }).map((_, i) => {
     const name = sortedNames[i];
     const isMe = name === state.currentUser;
+    if ((pending === "remove" && isMe) || i === addIdx) {
+      const bg = isMe ? `background:${theme.bg};` : "";
+      return `<div class="slot-row" style="${bg}"><span class="sk sk-inline">${name ? escapeHtml(name) : "—"}</span></div>`;
+    }
     const rowStyle = isMe ? `background:${theme.bg};color:${theme.text};font-weight:700;` : "";
     return `
       <div class="slot-row" style="${rowStyle}">
@@ -738,8 +805,8 @@ function renderPartCol(day, part, idx, partCount) {
   const btnHtml = day.closed
     ? `<button id="part-btn-${day.id}-${part.id}" class="mini-btn" disabled>마감</button>`
     : mine
-    ? `<button id="part-btn-${day.id}-${part.id}" class="mini-btn mini-btn-cancel" ${partBusy ? "disabled" : ""}>${icon("x", 12)}취소</button>`
-    : `<button id="part-btn-${day.id}-${part.id}" class="mini-btn" ${partBusy || full ? "disabled" : ""}>${full ? "마감" : "신청"}</button>`;
+    ? `<button id="part-btn-${day.id}-${part.id}" class="mini-btn mini-btn-cancel" ${locked ? "disabled" : ""}>${icon("x", 12)}취소</button>`
+    : `<button id="part-btn-${day.id}-${part.id}" class="mini-btn" ${locked || full ? "disabled" : ""}>${full ? "마감" : "신청"}</button>`;
 
   return `
     <div class="part-col" style="border-color:${theme.border};">
@@ -751,6 +818,54 @@ function renderPartCol(day, part, idx, partCount) {
       ${btnHtml}
     </div>`;
 }
+
+// ── 최신 상태 자동 반영 (조용히) ───────────────────────────
+const REFRESH_INTERVAL_MS = 30000;
+let lastInteractionAt = 0;
+let lastFetchAt = Date.now();
+let refreshing = false;
+let mutationSeq = 0;
+
+["pointerdown", "touchstart", "keydown"].forEach((ev) =>
+  window.addEventListener(ev, () => { lastInteractionAt = Date.now(); }, { passive: true, capture: true })
+);
+
+function isIdle() {
+  return !!state.data && !!state.currentUser && !state.loadError
+    && !state.busyKey && !state.leaderBusy
+    && !state.leaderDialog && !state.cancelDialog && !state.showInstallGuide
+    && Date.now() - lastInteractionAt > 1500;
+}
+
+async function silentRefresh() {
+  if (document.hidden || refreshing || !isIdle()) return;
+  refreshing = true;
+  const seq = mutationSeq;
+  try {
+    const res = await fetch(API_URL);
+    const json = await res.json();
+    lastFetchAt = Date.now();
+    if (json.error || seq !== mutationSeq || !isIdle()) return;
+    if (JSON.stringify(json) === JSON.stringify(state.data)) return;
+    state.data = json;
+    renderKeepScroll();
+  } catch (e) {
+  } finally {
+    refreshing = false;
+  }
+}
+
+setInterval(silentRefresh, REFRESH_INTERVAL_MS);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && Date.now() - lastFetchAt > 10000) silentRefresh();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (state.cancelDialog) closeCancelAllDialog();
+  else if (state.leaderDialog) closeLeaderDialog();
+  else if (state.showInstallGuide) closeInstallGuide();
+});
 
 render();
 fetchState();
