@@ -87,12 +87,13 @@
   body.no-scroll { overflow: hidden; height: 100vh; }
 
   .loading-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
-  .spinner {
-    width: 28px; height: 28px; border-radius: 50%; border: 3px solid #E4E7EC; border-top-color: #1F5F5B;
-    animation: spin 0.8s linear infinite;
+  .sk {
+    background: linear-gradient(90deg, #ECEEF2 25%, #F6F7F9 50%, #ECEEF2 75%);
+    background-size: 200% 100%; animation: sk-shimmer 1.4s ease-in-out infinite; border-radius: 6px;
   }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .loading-text { color: #6B7280; font-size: 13.5px; }
+  @keyframes sk-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+  .sk-row { display: flex; align-items: center; gap: 12px; padding: 12px 8px; border-bottom: 1px solid #F1F2F4; }
 
   .version-label { font-size: 10px; color: #A9AFBA; line-height: 1.2; }
 
@@ -109,7 +110,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxwO25upCy3_NqtGNsnRFpsnh0fYtTLuJS_ZBhX5bXjjfHiyn3UK69gydhBrtookPcY/exec";
-const APP_VERSION = "1.10.3";
+const APP_VERSION = "11.0";
 
 const ADMIN_STORAGE_KEY = "jeonsidae_stock_admin";
 
@@ -248,12 +249,8 @@ function render() {
 
   if (state.autoLoggingIn) {
     document.body.classList.add("no-scroll");
-    page.innerHTML = `
-      <div class="loading-wrap">
-        <div class="spinner"></div>
-        <div class="loading-text">불러오는 중…</div>
-        <div class="version-label">v${APP_VERSION}</div>
-      </div>`;
+    page.innerHTML = localStorage.getItem(ADMIN_STORAGE_KEY) ? renderStockSkeleton() : renderLoginSkeleton();
+    if (localStorage.getItem(ADMIN_STORAGE_KEY)) document.body.classList.remove("no-scroll");
     return;
   }
 
@@ -286,12 +283,8 @@ function render() {
 
   if (state.items === null) {
     document.body.classList.add("no-scroll");
-    page.innerHTML = `
-      <div class="loading-wrap">
-        <div class="spinner"></div>
-        <div class="loading-text">불러오는 중…</div>
-        <div class="version-label">v${APP_VERSION}</div>
-      </div>`;
+    page.innerHTML = renderStockSkeleton();
+    document.body.classList.remove("no-scroll");
     return;
   }
 
@@ -334,6 +327,54 @@ function render() {
     if (btn && !btn.disabled) btn.onclick = () => addItem(loc);
     if (input) input.onkeydown = (e) => { if (e.key === "Enter") addItem(loc); };
   });
+}
+
+function skBar(w, h = 14, extra = "") {
+  return `<div class="sk" style="width:${w};height:${h}px;${extra}"></div>`;
+}
+
+function renderLoginSkeleton() {
+  return `
+    <div class="login-wrap" role="status" aria-label="불러오는 중">
+      <div class="login-card">
+        ${skBar("40%", 24)}
+        ${skBar("100%", 44, "margin-top:12px;border-radius:10px;")}
+        ${skBar("100%", 44, "margin-top:12px;border-radius:10px;")}
+        ${skBar("100%", 40, "margin-top:12px;border-radius:10px;")}
+        <div style="text-align:center;margin-top:14px;"><div class="version-label">v${APP_VERSION}</div></div>
+      </div>
+    </div>`;
+}
+
+function skeletonLocationSection() {
+  const row = `
+    <div class="sk-row">
+      ${skBar("26%", 14)}${skBar("36px", 22, "border-radius:999px;")}${skBar("8%", 14)}${skBar("8%", 14)}
+      ${skBar("12%", 14)}${skBar("8%", 14)}${skBar("90px", 28, "border-radius:8px;")}${skBar("90px", 28, "border-radius:8px;")}
+    </div>`;
+  return `
+    <div class="location-section">
+      ${skBar("30%", 22, "margin-bottom:14px;")}
+      <div class="table-scroll"><div style="min-width:640px;">${Array.from({ length: 5 }).map(() => row).join("")}</div></div>
+      <div class="add-item-row">
+        ${skBar("100%", 38, "flex:1;min-width:160px;border-radius:10px;")}
+        ${skBar("110px", 38, "border-radius:10px;")}
+      </div>
+    </div>`;
+}
+
+function renderStockSkeleton() {
+  return `
+    <div class="app-wrap" role="status" aria-label="불러오는 중">
+      <div class="topbar">
+        <div>
+          ${skBar("72px", 16)}
+          <div class="version-label" style="margin-top:4px;">v${APP_VERSION}</div>
+        </div>
+        ${skBar("84px", 30, "border-radius:999px;")}
+      </div>
+      ${skeletonLocationSection()}${skeletonLocationSection()}
+    </div>`;
 }
 
 function renderLocationSection(location) {
