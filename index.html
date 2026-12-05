@@ -187,7 +187,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxwO25upCy3_NqtGNsnRFpsnh0fYtTLuJS_ZBhX5bXjjfHiyn3UK69gydhBrtookPcY/exec";
-const APP_VERSION = "12.0";
+const APP_VERSION = "12.1";
 
 const PART_THEME = [
   { bg: "#E4F2E6", text: "#2F7A43", border: "#BFE1C6" },
@@ -752,9 +752,11 @@ function renderDayCard(day) {
   const mainBtnText = allBusy ? "처리 중…" : soldOut ? "신청 마감" : mainLabel;
 
   const partCount = {};
+  const personRank = {};
   day.parts.forEach((part) => {
-    (state.data.signups[day.id][part.id] || []).forEach((n) => {
+    (state.data.signups[day.id][part.id] || []).forEach((n, i) => {
       partCount[n] = (partCount[n] || 0) + 1;
+      personRank[n] = personRank[n] === undefined ? i : Math.min(personRank[n], i);
     });
   });
 
@@ -771,15 +773,17 @@ function renderDayCard(day) {
       </button>
 
       <div class="parts-row">
-        ${day.parts.map((part, idx) => renderPartCol(day, part, idx, partCount)).join("")}
+        ${day.parts.map((part, idx) => renderPartCol(day, part, idx, partCount, personRank)).join("")}
       </div>
     </div>`;
 }
 
-function renderPartCol(day, part, idx, partCount) {
+function renderPartCol(day, part, idx, partCount, personRank) {
   const theme = PART_THEME[idx % PART_THEME.length];
   const names = state.data.signups[day.id][part.id];
-  const sortedNames = names.slice().sort((a, b) => (partCount[b] || 0) - (partCount[a] || 0));
+  const sortedNames = names.slice().sort(
+    (a, b) => (partCount[b] || 0) - (partCount[a] || 0) || (personRank[a] - personRank[b]) || a.localeCompare(b, "ko")
+  );
   const mine = isIn(day.id, part.id);
   const full = names.length >= part.capacity;
   const locked = !!state.busyKey;
