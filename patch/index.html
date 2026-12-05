@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>패치노트</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #F6F7F9;
+    color: #1D2433;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    user-select: none;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .page-title { margin: 0; font-size: 20px; font-weight: 800; }
+  .back-link {
+    font-size: 12.5px; color: #6B7280; text-decoration: none; border: 1px solid #E4E7EC;
+    padding: 7px 12px; border-radius: 999px; background: #fff;
+  }
+
+  .entry {
+    background: #fff; border: 1px solid #E4E7EC; border-radius: 16px; margin-bottom: 12px;
+    box-shadow: 0 2px 10px rgba(20,25,40,0.04); overflow: hidden;
+  }
+  .entry summary {
+    list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+  }
+  .entry summary::-webkit-details-marker { display: none; }
+  .ver { font-size: 15px; font-weight: 800; }
+  .ver-new { font-size: 11px; font-weight: 800; color: #2F7A43; background: #E4F2E6; padding: 2px 8px; border-radius: 999px; }
+  .date { margin-left: auto; font-size: 12.5px; color: #9AA2AF; }
+  .chev { width: 8px; height: 8px; border-right: 2px solid #9AA2AF; border-bottom: 2px solid #9AA2AF; transform: rotate(45deg); transition: transform 0.15s; flex-shrink: 0; margin-top: -3px; }
+  .entry[open] .chev { transform: rotate(-135deg); margin-top: 3px; }
+
+  .entry ul { margin: 0; padding: 0 16px 16px 34px; }
+  .entry li { font-size: 14px; line-height: 1.6; color: #3A4252; margin-top: 6px; }
+  .entry li:first-child { margin-top: 0; }
+  .entry-sub { padding: 0 16px 6px; font-size: 12.5px; font-weight: 700; color: #9AA2AF; }
+  .entry-sub + ul { padding-top: 6px; }
+  .entry-sub:not(:first-of-type) { padding-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1 class="page-title">패치노트</h1>
+    <a class="back-link" href="../">신청 화면으로</a>
+  </div>
+  <div id="list"></div>
+</div>
+
+<script>
+const NOTES = [
+  {
+    version: "12.1",
+    date: "2026.12.05",
+    items: [
+      "파트 간 이름 정렬 - 신청 순서에 따라 동일 신청자의 이름이 여러 위치에 분산되던 문제를 수정했습니다",
+    ],
+  },
+  {
+    version: "12.0",
+    date: "2026.12.02",
+    items: [
+      "재고 이름 열 고정 - 재고 관리 가로 스크롤 시에도 재고 이름 열이 고정되어 표시되도록 개선했습니다",
+      "네트워크 오류 화면 추가 - 네트워크 연결 문제가 발생했을 때 안내하는 화면을 추가했습니다",
+      "신청 처리 안정성 강화 - 신청 처리 중 중복 요청을 방지하기 위해 모든 신청 버튼을 일시적으로 비활성화하도록 개선했습니다",
+      "로딩 UI 개선 - 스켈레톤 스크린에 페이드인 애니메이션을 추가했습니다ㅤㅤㅤㅤㅤㅤㅤ- 신청 슬롯에 스켈레톤 UI를 추가했습니다",
+      "오류 화면 UI 개선 - 오류 화면 디자인을 개선했습니다",
+      "신청 취소 버튼 크기 조정 - 파트별 신청 취소 버튼 크기를 조정했습니다",
+      "다이얼로그 닫기 동작 개선 - 다이얼로그를 외부 영역 클릭 또는 ESC로 닫을 수 있도록 개선했습니다",
+      "재고 수량 소수점 입력 방지 - 재고 수량에 소수점이 입력되지 않도록 수정했습니다",
+      "재고 수량 키패드 적용 - 모바일 기기에서 재고 수량 입력 시 숫자 키패드가 표시되도록 변경했습니다",
+      "최신 데이터 자동 동기화 - 최신 상태가 주기적으로 자동 동기화되도록 기능을 추가했습니다",
+    ],
+  },
+  {
+    version: "11.0",
+    date: "2026.12.02",
+    items: [
+      "스켈레톤 스크린 도입 - 기존 스피너 로딩 화면을 스켈레톤 스크린으로 변경했습니다",
+    ],
+  },
+  {
+    version: "10.3",
+    date: "2026.10.27",
+    items: [
+      "인도 신청 버튼 크기 고정 - 버튼 크기를 고정하여 일관된 레이아웃을 유지하도록 개선했습니다",
+    ],
+  },
+  {
+    version: "10.2",
+    date: "2026.10.27",
+    items: [
+      "인도자 정보 개선 - 인도자 정보의 여백과 글자 크기를 조정했습니다",
+    ],
+  },
+  {
+    version: "10.1",
+    date: "2026.10.27",
+    items: [
+      "인도자 정보 레이아웃 개선 - 전화번호 숫자의 너비에 따라 인도자 정보가 줄바꿈되던 현상을 수정했습니다",
+    ],
+  },
+  {
+    version: "10.0",
+    date: "2026.10.15",
+    items: [
+      "신청 오류 안내 추가 - 신청할 수 없거나 실패했을 때 상황에 맞는 안내 메시지를 제공하도록 개선했습니다",
+      "서버 오류 메시지 노출 방지 - 서버 내부 오류 메시지가 사용자 화면에 직접 노출되지 않도록 수정했습니다",
+    ],
+  },
+  {
+    version: "9.1",
+    date: "2026.10.12",
+    items: [
+      "홈 화면에 추가 버그 수정 - \"홈 화면에 추가\" 버튼이 안드로이드에서 작동하지 않던 버그를 수정했습니다",
+      "중복 렌더링 제거 - 불필요한 중복 렌더링으로 인해 입력 포커스가 유실되던 문제를 수정했습니다",
+    ],
+  },
+  {
+    version: "9.0",
+    date: "2026.10.10",
+    items: [
+      "인도자 설정 기능 추가 - 사이트에서 인도자를 설정할 수 있도록 기능을 추가했습니다",
+    ],
+  },
+  {
+    version: "8.3",
+    date: "2026.10.09",
+    items: [
+      "버전 정보 표시 위치 수정 - 버전 표시를 페이지 우측하단에서 이름 아래로 이동했습니다",
+    ],
+  },
+  {
+    version: "8.2",
+    date: "2026.10.08",
+    items: [
+      "서버 시간 기반 신청 마감 처리 - 기기의 로컬 시간을 기준으로 확인하던 신청 마감 여부를 서버 시간 기준으로 변경했습니다",
+      "사이트 버전 정보 표시 - 사이트에서 버전을 확인할 수 있도록 기능을 추가했습니다",
+    ],
+  },
+  {
+    version: "8.1",
+    date: "2026.10.05",
+    items: [
+      "배너 삭제 - 사이트 상단에 배너로 표시하던 \"홈 화면에 추가\" 버튼을 제거했습니다",
+    ],
+  },
+  {
+    version: "8.0",
+    date: "2026.10.05",
+    items: [
+      "앱 설치 버튼 추가 - 사이트 하단에 \"홈 화면에 추가\" 버튼을 추가했습니다",
+    ],
+  },
+  {
+    version: "7.0",
+    date: "2026.10.05",
+    items: [
+      "PWA 지원 - 사이트를 홈 화면에 앱처럼 추가할 수 있도록 PWA 기능을 추가했습니다",
+      "앱 설치 기능 추가 - 사이트 상단에 배너로 \"홈 화면에 추가\" 버튼을 추가했습니다",
+    ],
+  },
+  {
+    version: "6.0",
+    date: "2026.09.10",
+    items: [
+      "신청 기간 종료 시 신청 마감 - 날짜가 지나면 신청이 마감되도록 기능을 추가했습니다",
+    ],
+  },
+  {
+    version: "5.0",
+    date: "2026.09.09",
+    items: [
+      "신청 자동 정렬 - 신청한 파트 수에 따라 이름이 정렬되도록 기능을 추가했습니다",
+    ],
+  },
+  {
+    version: "4.1",
+    date: "2026.09.03",
+    items: [
+      "로딩 화면 버그 수정 - 로딩 화면이 보이지 않던 현상을 수정했습니다",
+    ],
+  },
+  {
+    version: "4.0",
+    date: "2026.09.03",
+    items: [
+      "로딩 화면 추가 - 스피너 로딩 화면을 추가했습니다",
+      "불필요한 스크롤 제거 - 로그인 화면에서 불필요하게 스크롤이 되던 현상을 수정했습니다",
+    ],
+  },
+  {
+    version: "3.2",
+    date: "2026.09.03",
+    items: [
+      "텍스트 줄바꿈 롤백 - 안내사항의 줄바꿈을 기존 상태로 되돌렸습니다",
+      "텍스트 드래그 방지 기능 추가 - 사이트 내 텍스트가 드래그되지 않도록 수정했습니다",
+    ],
+  },
+  {
+    version: "3.1",
+    date: "2026.09.03",
+    items: [
+      "신청 마감 버그 수정 - 일부 파트만 신청한 상태에서 나머지 파트가 가득 찼을 때 \"나머지 신청\" 버튼이 눌리던 문제를 수정했습니다",
+      "텍스트 가독성 개선 - 안내사항의 내용, 줄바꿈, 폰트 크기를 조정하였습니다",
+      "모바일 화면 확대 방지 - 모바일 기기에서 화면이 의도치 않게 확대되는 현상을 수정했습니다",
+    ],
+  },
+  {
+    version: "3.0",
+    date: "2026.08.31",
+    items: [
+      "재고 관리 페이지 추가 (인도자 전용) - 재고를 관리할 수 있는 페이지를 추가했습니다",
+    ],
+  },
+  {
+    version: "2.1",
+    date: "2026.08.31",
+    items: [
+      "API URL 복구 - API 링크를 복구하여 정상적으로 API 요청이 이루어지도록 수정했습니다",
+    ],
+  },
+  {
+    version: "2.0",
+    date: "2026.08.31",
+    items: [
+      "신청 마감 기능 추가 - 정해진 요일이 지나면 더 이상 신청할 수 없도록 기능을 추가했습니다",
+    ],
+  },
+  {
+    version: "1.0",
+    date: "2026.08.31",
+    items: [
+      "로그인 세션 유지 기능 추가 - 한 번 로그인하면 재접속해도 로그인 상태가 유지되도록 개선했습니다",
+    ],
+  },
+];
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+document.getElementById("list").innerHTML = NOTES.map((n, i) => `
+  <details class="entry" ${i === 0 ? "open" : ""}>
+    <summary>
+      <span class="ver">v${escapeHtml(n.version)}</span>
+      ${i === 0 ? '<span class="ver-new">최신</span>' : ""}
+      <span class="date">${escapeHtml(n.date)}</span>
+      <span class="chev"></span>
+    </summary>
+    <ul>${n.items.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+  </details>`).join("");
+</script>
+</body>
+</html>
